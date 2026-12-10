@@ -5,21 +5,26 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MSFS Airline</title>
+
   <style>
     * { box-sizing: border-box; }
+
     body {
       margin: 0;
       font-family: Arial, sans-serif;
       background: #edf3fa;
       color: #142b49;
     }
+
     header {
       background: #102b4c;
       color: white;
       padding: 25px 20px;
     }
+
     header h1 { margin: 0; }
     header p { color: #b9d8f5; }
+
     nav {
       display: flex;
       gap: 10px;
@@ -27,16 +32,29 @@
       background: white;
       overflow-x: auto;
     }
-    nav button {
+
+    button {
       padding: 12px 18px;
       border: 0;
       border-radius: 9px;
+      background: #174b7a;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    nav button {
       background: #e4effa;
       color: #142b49;
-      font-weight: bold;
       white-space: nowrap;
     }
-    main { padding: 20px; max-width: 1000px; margin: auto; }
+
+    main {
+      padding: 20px;
+      max-width: 1000px;
+      margin: auto;
+    }
+
     .card {
       background: white;
       padding: 22px;
@@ -44,66 +62,395 @@
       border-radius: 14px;
       box-shadow: 0 3px 12px #142b4910;
     }
+
+    input {
+      display: block;
+      width: 100%;
+      padding: 13px;
+      margin: 10px 0;
+      border: 1px solid #cbd8e6;
+      border-radius: 9px;
+      font-size: 16px;
+    }
+
     .stats {
       display: grid;
       grid-template-columns: repeat(auto-fit,minmax(140px,1fr));
       gap: 12px;
     }
+
     .stat {
       background: #e8f3ff;
       padding: 18px;
       border-radius: 12px;
     }
+
     .stat strong { font-size: 24px; }
     .welcome { color: #54708d; }
+    .hidden { display: none !important; }
+    .error { color: #c62828; }
+    .success { color: #16834a; }
+
+    #userBar {
+      padding: 12px 20px;
+      background: #dceafa;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
     @media(max-width:600px) {
       main { padding: 12px; }
     }
   </style>
 </head>
+
 <body>
-  <header>
-    <h1>✈ MSFS AIRLINE</h1>
-    <p>Deine virtuelle Fluggesellschaft</p>
-  </header>
+
+<header>
+  <h1>✈ MSFS AIRLINE</h1>
+  <p>Deine virtuelle Fluggesellschaft</p>
+</header>
+
+<section id="authSection">
+  <main>
+    <div class="card">
+      <h2 id="authTitle">Anmelden</h2>
+
+      <form id="authForm">
+        <input
+          id="username"
+          type="text"
+          placeholder="Benutzername"
+          class="hidden"
+          autocomplete="username"
+        >
+
+        <input
+          id="email"
+          type="email"
+          placeholder="E-Mail"
+          autocomplete="email"
+          required
+        >
+
+        <input
+          id="password"
+          type="password"
+          placeholder="Passwort"
+          autocomplete="current-password"
+          required
+        >
+
+        <button type="submit" id="authButton">
+          Anmelden
+        </button>
+      </form>
+
+      <p id="authMessage"></p>
+
+      <p>
+        <span id="switchText">Noch kein Konto?</span>
+        <a href="#" id="switchAuth">Registrieren</a>
+      </p>
+    </div>
+  </main>
+</section>
+
+<section id="appSection" class="hidden">
+
+  <div id="userBar">
+    <span id="userInfo"></span>
+    <button id="logoutButton">Abmelden</button>
+  </div>
 
   <nav>
     <button onclick="showPage('dashboard')">Dashboard</button>
     <button onclick="showPage('flights')">Flüge</button>
     <button onclick="showPage('hangar')">Hangar</button>
     <button onclick="showPage('shop')">Shop</button>
-    <button onclick="showPage('admin')">Verwaltung</button>
+    <button id="adminNav" class="hidden"
+      onclick="showPage('admin')">Verwaltung</button>
   </nav>
 
-  <main id="content">
-  </main>
+  <main id="content"></main>
+</section>
 
-  <script>
-    function showPage(page) {
-      const content = document.getElementById('content');
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-      const pages = {
-        dashboard: `
-          <div class="card">
-            <h2>Willkommen bei MSFS Airline</h2>
-            <p class="welcome">Deine Airline. Deine Flüge. Deine Geschichte.</p>
-          </div>
-          <div class="stats">
-            <div class="stat"><strong>0 €</strong><p>Virtuelles Guthaben</p></div>
-            <div class="stat"><strong>0</strong><p>Flüge</p></div>
-            <div class="stat"><strong>0</strong><p>Flugzeuge</p></div>
-          </div>
-        `,
-        flights: `<div class="card"><h2>Flugplanung</h2><p>Hier erscheinen deine Flugaufträge.</p></div>`,
-        hangar: `<div class="card"><h2>Dein Hangar</h2><p>Hier erscheinen deine Flugzeuge.</p></div>`,
-        shop: `<div class="card"><h2>Flugzeug-Shop</h2><p>Hier kannst du später Flugzeuge freischalten.</p></div>`,
-        admin: `<div class="card"><h2>Verwaltung</h2><p>Hier entsteht das Administrator-Dashboard.</p></div>`
-      };
+<script>
+const SUPABASE_URL = "https://gjbgdwetgbcktccvqtbr.supabase.co";
+const SUPABASE_KEY = "sb_publishable_d7Ot_DJZujhEB0c0daGDlA_uMthFPbH";
 
-      content.innerHTML = pages[page] || pages.dashboard;
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+let currentUser = null;
+let currentProfile = null;
+let isRegistering = false;
+
+const authSection = document.getElementById("authSection");
+const appSection = document.getElementById("appSection");
+const authMessage = document.getElementById("authMessage");
+
+function showMessage(message, type = "error") {
+  authMessage.textContent = message;
+  authMessage.className = type;
+}
+
+function showAuth() {
+  authSection.classList.remove("hidden");
+  appSection.classList.add("hidden");
+}
+
+async function showApp(user) {
+  currentUser = user;
+
+  const { data: profile, error } = await db
+    .from("profiles")
+    .select("username, role, balance")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (error) {
+    showAuth();
+    showMessage("Profilfehler: " + error.message);
+    return;
+  }
+
+  if (!profile) {
+    showAuth();
+    showMessage("Profil nicht gefunden. Bitte kontaktiere den Admin.");
+    return;
+  }
+
+  currentProfile = profile;
+
+  authSection.classList.add("hidden");
+  appSection.classList.remove("hidden");
+
+  document.getElementById("userInfo").textContent =
+    (profile.username || user.email) + " | " + profile.role;
+
+  document.getElementById("adminNav").classList.toggle(
+    "hidden",
+    profile.role !== "admin"
+  );
+
+  showPage("dashboard");
+}
+
+document.getElementById("authForm").addEventListener(
+  "submit",
+  async function(event) {
+    event.preventDefault();
+
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+    const username = document.getElementById("username").value.trim();
+
+    const button = document.getElementById("authButton");
+    button.disabled = true;
+
+    showMessage("Bitte warten...", "success");
+
+    try {
+      if (isRegistering) {
+        if (username.length < 3) {
+          showMessage("Benutzername braucht mindestens 3 Zeichen.");
+          return;
+        }
+
+        const { data, error } = await db.auth.signUp({
+          email,
+          password,
+          options: {
+            data: { username }
+          }
+        });
+
+        if (error) throw error;
+
+        if (data.session) {
+          await showApp(data.user);
+        } else {
+          showMessage(
+            "Registrierung erfolgreich. Bitte E-Mail bestätigen und danach anmelden.",
+            "success"
+          );
+        }
+
+      } else {
+        const { data, error } = await db.auth.signInWithPassword({
+          email,
+          password
+        });
+
+        if (error) throw error;
+
+        await showApp(data.user);
+      }
+
+    } catch (error) {
+      showMessage(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  }
+);
+
+document.getElementById("switchAuth").addEventListener(
+  "click",
+  function(event) {
+    event.preventDefault();
+
+    isRegistering = !isRegistering;
+
+    document.getElementById("authTitle").textContent =
+      isRegistering ? "Konto erstellen" : "Anmelden";
+
+    document.getElementById("authButton").textContent =
+      isRegistering ? "Registrieren" : "Anmelden";
+
+    document.getElementById("username").classList.toggle(
+      "hidden",
+      !isRegistering
+    );
+
+    document.getElementById("username").required = isRegistering;
+
+    document.getElementById("switchText").textContent =
+      isRegistering ? "Du hast schon ein Konto?" : "Noch kein Konto?";
+
+    document.getElementById("switchAuth").textContent =
+      isRegistering ? "Anmelden" : "Registrieren";
+
+    document.getElementById("password").autocomplete =
+      isRegistering ? "new-password" : "current-password";
+
+    showMessage("");
+  }
+);
+
+document.getElementById("logoutButton").addEventListener(
+  "click",
+  async function() {
+    const { error } = await db.auth.signOut();
+
+    if (error) {
+      alert(error.message);
+      return;
     }
 
-    showPage('dashboard');
-  </script>
+    currentUser = null;
+    currentProfile = null;
+    showAuth();
+  }
+);
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, function(char) {
+    return {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#039;"
+    }[char];
+  });
+}
+
+function showPage(page) {
+  if (!currentProfile) return;
+
+  const content = document.getElementById("content");
+
+  const pages = {
+    dashboard: `
+      <div class="card">
+        <h2>Willkommen bei MSFS Airline</h2>
+        <p class="welcome">Deine Airline. Deine Flüge. Deine Geschichte.</p>
+        <h3>Pilot: ${escapeHTML(currentProfile.username || "")}</h3>
+        <p>Rolle: ${escapeHTML(currentProfile.role || "pilot")}</p>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <strong>${Number(currentProfile.balance || 0).toFixed(2)} €</strong>
+          <p>Virtuelles Guthaben</p>
+        </div>
+        <div class="stat"><strong>0</strong><p>Flüge</p></div>
+        <div class="stat"><strong>0</strong><p>Flugzeuge</p></div>
+      </div>
+    `,
+
+    flights: `
+      <div class="card">
+        <h2>Flugplanung</h2>
+        <p>Hier erscheinen deine Flugaufträge.</p>
+      </div>
+    `,
+
+    hangar: `
+      <div class="card">
+        <h2>Dein Hangar</h2>
+        <p>Hier erscheinen deine Flugzeuge.</p>
+      </div>
+    `,
+
+    shop: `
+      <div class="card">
+        <h2>Flugzeug-Shop</h2>
+        <p>Hier kannst du später Flugzeuge freischalten.</p>
+      </div>
+    `,
+
+    admin: `
+      <div class="card">
+        <h2>Verwaltung</h2>
+        <p>Hier entsteht das Administrator-Dashboard.</p>
+      </div>
+    `
+  };
+
+  if (page === "admin" && currentProfile.role !== "admin") {
+    content.innerHTML = "<div class='card'>Kein Zugriff.</div>";
+    return;
+  }
+
+  content.innerHTML = pages[page] || pages.dashboard;
+}
+
+async function initialize() {
+  const { data, error } = await db.auth.getSession();
+
+  if (error) {
+    showAuth();
+    showMessage(error.message);
+    return;
+  }
+
+  if (data.session) {
+    await showApp(data.session.user);
+  } else {
+    showAuth();
+  }
+}
+
+db.auth.onAuthStateChange((event) => {
+  if (event === "SIGNED_OUT") {
+    currentUser = null;
+    currentProfile = null;
+    showAuth();
+  }
+});
+
+initialize();
+</script>
+
 </body>
 </html>
