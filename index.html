@@ -394,9 +394,9 @@ async function createFlight(event) {
   const arrival = String(values.get("arrival") || "").trim().toUpperCase();
   const pilot = String(values.get("pilot") || "");
   const aircraft = String(values.get("aircraft") || "");
-  const economy = Number(values.get("economy"));
-  const business = Number(values.get("business"));
-  const seats = Number(values.get("seats"));
+  const economy = Number(values.get("economyPrice"));
+  const business = Number(values.get("businessPrice"));
+  const seats = Number(values.get("totalSeats"));
   const businessSeats = Number(values.get("businessSeats"));
 
   if (!/^[A-Z]{4}$/.test(departure) || !/^[A-Z]{4}$/.test(arrival)) {
