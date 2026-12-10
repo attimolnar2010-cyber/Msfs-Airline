@@ -383,81 +383,80 @@ ${currentProfile.role==="admin"?`
 `).join("");
 }
 
-async function createFlight(event){
-event.preventDefault();
+async function createFlight(event) {
+  event.preventDefault();
 
-const form=event.target;
-const message=document.getElementById("flightMessage");
-const values=new FormData(form);
+  const form = event.target;
+  const message = document.getElementById("flightMessage");
+  const values = new FormData(form);
 
-const departure=String(values.get("departure")).trim().toUpperCase();
-const arrival=String(values.get("arrival")).trim().toUpperCase();
-const pilot=String(values.get("pilot")||"");
+  const departure = String(values.get("departure") || "").trim().toUpperCase();
+  const arrival = String(values.get("arrival") || "").trim().toUpperCase();
+  const pilot = String(values.get("pilot") || "");
+  const aircraft = String(values.get("aircraft") || "");
+  const economy = Number(values.get("economy"));
+  const business = Number(values.get("business"));
+  const seats = Number(values.get("seats"));
+  const businessSeats = Number(values.get("businessSeats"));
 
-if(!/^[A-Z]{4}$/.test(departure)||!/^[A-Z]{4}$/.test(arrival)){
-message.textContent="Bitte gültige 4-stellige ICAO-Codes eingeben.";
-message.className="error";
-return;
-}
+  if (!/^[A-Z]{4}$/.test(departure) || !/^[A-Z]{4}$/.test(arrival)) {
+    message.textContent = "Bitte gültige 4-stellige ICAO-Codes eingeben.";
+    message.className = "error";
+    return;
+  }
 
-if(departure===arrival){
-message.textContent="Abflug und Ziel dürfen nicht gleich sein.";
-message.className="error";
-return;
-}
+  if (departure === arrival) {
+    message.textContent = "Abflug und Ziel dürfen nicht gleich sein.";
+    message.className = "error";
+    return;
+  }
 
-if(!pilot){
-message.textContent="Bitte einen Piloten auswählen.";
-message.className="error";
-return;
-}
+  if (!pilot || !aircraft) {
+    message.textContent = "Bitte Pilot und Flugzeug auswählen.";
+    message.className = "error";
+    return;
+  }
 
-const totalSeats=Number(values.get("totalSeats"));
-const businessSeats=Number(values.get("businessSeats"));
-const economyPrice=Number(values.get("economyPrice"));
-const businessPrice=Number(values.get("businessPrice"));
+  if (
+    !Number.isFinite(economy) ||
+    !Number.isFinite(business) ||
+    !Number.isInteger(seats) ||
+    !Number.isInteger(businessSeats) ||
+    economy < 0 ||
+    business < 0 ||
+    seats <= 0 ||
+    businessSeats < 0 ||
+    businessSeats > seats
+  ) {
+    message.textContent = "Bitte überprüfe Preise und Sitzplätze.";
+    message.className = "error";
+    return;
+  }
 
-if(totalSeats<1||businessSeats<0||businessSeats>totalSeats){
-message.textContent="Bitte die Sitzplatzanzahl prüfen.";
-message.className="error";
-return;
-}
+  const { data, error } = await db.rpc("create_airline_flight", {
+    p_departure: departure,
+    p_arrival: arrival,
+    p_aircraft: aircraft,
+    p_pilot: pilot,
+    p_economy_price: economy,
+    p_business_price: business,
+    p_total_seats: seats,
+    p_business_seats: businessSeats
+  });
 
-if(economyPrice<=0||businessPrice<=0){
-message.textContent="Bitte gültige Ticketpreise eingeben.";
-message.className="error";
-return;
-}
+  if (error) {
+    message.textContent = "Fehler: " + error.message;
+    message.className = "error";
+    return;
+  }
 
-const flight={
-departure_icao:departure,
-arrival_icao:arrival,
-aircraft_name:String(values.get("aircraft")).trim()||null,
-assigned_pilot_id:pilot,
-economy_price:economyPrice,
-business_price:businessPrice,
-total_seats:totalSeats,
-business_seats:businessSeats
-};
+  message.textContent =
+    "Flug erfolgreich erstellt! Passagiere wurden automatisch generiert.";
+  message.className = "success";
 
-const {data,error}=await db
-.from("airline_flights")
-.insert(flight)
-.select()
-.single();
-
-if(error){
-message.textContent="Fehler: "+error.message;
-message.className="error";
-return;
-}
-
-message.textContent="Flug "+data.flight_number+" wurde erstellt und zugewiesen!";
-message.className="success";
-
-form.reset();
-await loadFlights();
-await loadPilots();
+  form.reset();
+  await loadFlights();
+  await loadPilots();
 }
 
 async function generatePassengers(flightId){
