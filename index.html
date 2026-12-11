@@ -341,46 +341,69 @@ data.map(p=>`<option value="${escapeHTML(p.user_id)}">${escapeHTML(p.username)}<
 }
 
 async function loadFlights(){
-const list=document.getElementById("flightList");
-if(!list)return;
+  const list=document.getElementById("flightList");
+  if(!list)return;
 
-const {data,error}=await db
-.from("airline_flights")
-.select("*")
-.order("created_at",{ascending:false});
+  const {data:flights,error}=await db
+    .from("airline_flights")
+    .select("*")
+    .order("created_at",{ascending:false});
 
-if(error){
-list.textContent="Fehler beim Laden: "+error.message;
-return;
-}
+  if(error){
+    list.textContent="Fehler beim Laden: "+error.message;
+    return;
+  }
 
-if(!data||data.length===0){
-list.innerHTML="<p>Noch keine Flüge vorhanden.</p>";
-return;
-}
+  if(!flights||flights.length===0){
+    list.innerHTML="<p>Noch keine Flüge vorhanden.</p>";
+    return;
+  }
 
-let pilotNames={};
+  const {data:history, error:historyError}=await db
+    .from("pilot_active_flights")
+    .select("airline_flight_id,duration_seconds,status");
 
-if(currentProfile.role==="admin"){
-const {data:pilots}=await db.rpc("get_pilots");
-(pilots||[]).forEach(p=>pilotNames[p.user_id]=p.username);
-}
+  if(historyError){
+    list.textContent="Fehler beim Laden der Flugzeiten: "+historyError.message;
+    return;
+  }
 
-list.innerHTML=data.map(flight=>`
-<div class="flight-card">
-<h3>${escapeHTML(flight.flight_number)}</h3>
-<p><strong>${escapeHTML(flight.departure_icao)} → ${escapeHTML(flight.arrival_icao)}</strong></p>
-<p>Flugzeug: ${escapeHTML(flight.aircraft_name||"Nicht angegeben")}</p>
-<p>Pilot: ${escapeHTML(pilotNames[flight.assigned_pilot_id]||"Zugewiesen")}</p>
-<p>Economy: ${Number(flight.economy_price).toFixed(2)} €</p>
-<p>Business: ${Number(flight.business_price).toFixed(2)} €</p>
-<p>Sitzplätze: ${flight.total_seats}</p>
-<p>Status: ${escapeHTML(flight.status)}</p>
-${currentProfile.role==="admin"?`
-<button onclick="generatePassengers(${Number(flight.id)})">Passagiere automatisch generieren</button>
-`:""}
-</div>
-`).join("");
+  const durations={};
+  (history||[]).forEach(item=>{
+    if(item.status==="completed"){
+      durations[item.airline_flight_id]=item.duration_seconds;
+    }
+  });
+
+  let pilotNames={};
+
+  if(currentProfile.role==="admin"){
+    const {data:pilots}=await db.rpc("get_pilots");
+    (pilots||[]).forEach(p=>pilotNames[p.user_id]=p.username);
+  }
+
+  list.innerHTML=flights.map(flight=>`
+    <div class="flight-card">
+      <h3>${escapeHTML(flight.flight_number)}</h3>
+      <p><strong>${escapeHTML(flight.departure_icao)} → ${escapeHTML(flight.arrival_icao)}</strong></p>
+      <p>Flugzeug: ${escapeHTML(flight.aircraft_name||"Nicht angegeben")}</p>
+      <p>Pilot: ${escapeHTML(pilotNames[flight.assigned_pilot_id]||"Zugewiesen")}</p>
+      <p>Economy: ${Number(flight.economy_price).toFixed(2)} €</p>
+      <p>Business: ${Number(flight.business_price).toFixed(2)} €</p>
+      <p>Sitzplätze: ${flight.total_seats}</p>
+      <p>Status: ${escapeHTML(flight.status)}</p>
+      <p><strong>Flugzeit:</strong> ${
+        durations[flight.id]!==undefined
+        ?formatDuration(durations[flight.id])
+        :"Noch nicht abgeschlossen"
+      }</p>
+      ${currentProfile.role==="admin"?`
+        <button onclick="generatePassengers(${Number(flight.id)})">
+          Passagiere automatisch generieren
+        </button>
+      `:""}
+    </div>
+  `).join("");
 }
 
 async function createFlight(event) {
@@ -492,37 +515,62 @@ alert(data+" Passagiere wurden generiert.");
 }
 
 async function loadMyFlights(){
-const list=document.getElementById("myFlightList");
-if(!list)return;
+  const list=document.getElementById("myFlightList");
+  if(!list)return;
 
-const {data:flights,error}=await db
-.from("airline_flights")
-.select("*")
-.eq("assigned_pilot_id",currentUser.id)
-.order("created_at",{ascending:false});
+  const {data:flights,error}=await db
+    .from("airline_flights")
+    .select("*")
+    .eq("assigned_pilot_id",currentUser.id)
+    .order("created_at",{ascending:false});
 
-if(error){
-list.textContent="Fehler: "+error.message;
-return;
+  if(error){
+    list.textContent="Fehler: "+error.message;
+    return;
+  }
+
+  const {data:history,error:historyError}=await db
+    .from("pilot_active_flights")
+    .select("airline_flight_id,duration_seconds,status")
+    .eq("pilot_id",currentUser.id);
+
+  if(historyError){
+    list.textContent="Fehler beim Laden der Flugzeiten: "+historyError.message;
+    return;
+  }
+
+  const completed={};
+  (history||[]).forEach(item=>{
+    if(item.status==="completed"){
+      completed[item.airline_flight_id]=item.duration_seconds;
+    }
+  });
+
+  if(!flights||flights.length===0){
+    list.innerHTML="<p>Dir wurden noch keine Flüge zugewiesen.</p>";
+  }else{
+    list.innerHTML=flights.map(f=>{
+      const isCompleted=completed[f.id]!==undefined;
+
+      return `
+        <div class="flight-card">
+          <h3>${escapeHTML(f.flight_number)}</h3>
+          <p><strong>${escapeHTML(f.departure_icao)} → ${escapeHTML(f.arrival_icao)}</strong></p>
+          <p>Flugzeug: ${escapeHTML(f.aircraft_name||"Nicht angegeben")}</p>
+          <p>Status: ${isCompleted?"Abgeschlossen":escapeHTML(f.status)}</p>
+
+          ${isCompleted?`
+            <p><strong>Deine Flugzeit: ${formatDuration(completed[f.id])}</strong></p>
+          `:`
+            <label>Deine Abflugzeit</label>
+            <input type="datetime-local" id="departure-${f.id}"
+              value="${f.departure_time?new Date(f.departure_time).toISOString().slice(0,16):""}">
+            <button onclick="startFlight(${f.id})">Flug starten</button>
+          `}
+        </div>
+      `;
+    }).join("");
 }
-
-if(!flights||flights.length===0){
-list.innerHTML="<p>Dir wurden noch keine Flüge zugewiesen.</p>";
-}else{
-list.innerHTML=flights.map(f=>`
-<div class="flight-card">
-<h3>${escapeHTML(f.flight_number)}</h3>
-<p><strong>${escapeHTML(f.departure_icao)} → ${escapeHTML(f.arrival_icao)}</strong></p>
-<p>Flugzeug: ${escapeHTML(f.aircraft_name||"Nicht angegeben")}</p>
-<p>Status: ${escapeHTML(f.status)}</p>
-<label>Deine Abflugzeit</label>
-<input type="datetime-local" id="departure-${f.id}"
-value="${f.departure_time?new Date(f.departure_time).toISOString().slice(0,16):""}">
-<button onclick="startFlight(${f.id})">Flug starten</button>
-</div>
-`).join("");
-}
-
 await loadActiveFlight();
 }
 
