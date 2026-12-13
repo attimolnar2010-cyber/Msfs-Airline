@@ -1,4 +1,5 @@
 
+
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -12,7 +13,7 @@ header{background:#102b4c;color:white;padding:25px 20px}
 header h1{margin:0}
 header p{color:#b9d8f5}
 nav{display:flex;gap:10px;padding:15px;background:white;overflow-x:auto}
-button{padding:12px 18px;border:0;border-radius:9px;background:#174b7a;color:white;font-weight:bold;cursor:pointer}
+button{padding:12px 18px;border:0;border-radius:9px;background:#174b7a;color:white;font-weight:bold;cursor:pointer;margin:3px}
 button:disabled{opacity:.5}
 nav button{background:#e4effa;color:#142b49;white-space:nowrap}
 main{padding:20px;max-width:1000px;margin:auto}
@@ -33,11 +34,11 @@ label{font-weight:bold;display:block;margin-top:12px}
 .timer{font-size:36px;font-weight:bold;color:#174b7a}
 .money-counter{font-size:27px;font-weight:bold;color:#16834a;margin:8px 0}
 .small{color:#54708d;font-size:14px}
+hr{border:0;border-top:1px solid #dce5ef;margin:20px 0}
 @media(max-width:600px){main{padding:12px}.card{padding:16px}}
 </style>
 </head>
 <body>
-
 <header>
 <h1>✈ MSFS AIRLINE</h1>
 <p>Deine virtuelle Fluggesellschaft</p>
@@ -64,7 +65,6 @@ label{font-weight:bold;display:block;margin-top:12px}
 <span id="userInfo"></span>
 <button id="logoutButton">Abmelden</button>
 </div>
-
 <nav>
 <button onclick="showPage('dashboard')">Dashboard</button>
 <button onclick="showPage('flights')">Flugplan</button>
@@ -73,14 +73,13 @@ label{font-weight:bold;display:block;margin-top:12px}
 <button onclick="showPage('shop')">Shop</button>
 <button id="adminNav" class="hidden" onclick="showPage('admin')">Verwaltung</button>
 </nav>
-
 <main id="content"></main>
 </section>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SUPABASE_URL="https://gjbgdwetgbcktccvqtbr.supabase.co";
-const SUPABASE_KEY="sb_publishable_d7Ot_DJZujhEB0c0daGDlA_uMthFPbH";
+const SUPABASE_KEY="sb_publishable_d7Ot-DJZujhEB0c0daGDlA_uMthFPbH";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 let currentUser=null;
@@ -99,25 +98,18 @@ function showMessage(message,type="error"){
 authMessage.textContent=message;
 authMessage.className=type;
 }
-
 function showAuth(){
 authSection.classList.remove("hidden");
 appSection.classList.add("hidden");
 }
-
 function escapeHTML(value){
 return String(value??"").replace(/[&<>"']/g,char=>({
 "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
 }[char]));
 }
-
 function formatMoney(value){
-return Number(value||0).toLocaleString("de-DE",{
-style:"currency",
-currency:"EUR"
-});
+return Number(value||0).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
 }
-
 function formatDuration(seconds){
 seconds=Math.max(0,Number(seconds)||0);
 const h=Math.floor(seconds/3600);
@@ -125,91 +117,74 @@ const m=Math.floor((seconds%3600)/60);
 const s=seconds%60;
 return [h,m,s].map(v=>String(v).padStart(2,"0")).join(":");
 }
-
 function stopTimer(){
-if(timerInterval){
-clearInterval(timerInterval);
-timerInterval=null;
+if(timerInterval){clearInterval(timerInterval);timerInterval=null;}
+if(adminRefreshInterval){clearInterval(adminRefreshInterval);adminRefreshInterval=null;}
 }
-if(adminRefreshInterval){
-clearInterval(adminRefreshInterval);
-adminRefreshInterval=null;
+function adminOnly(){
+if(currentProfile?.role!=="admin"){
+alert("Nur Administratoren dürfen das.");
+return false;
 }
+return true;
 }
-
+function rankName(level){
+return ({
+1:"Co-Pilot Kurzstrecke",
+2:"Co-Pilot Langstrecke",
+3:"First Officer",
+4:"Captain"
+})[Number(level)]||"Co-Pilot Kurzstrecke";
+}
+function salaryForLevel(level){
+return ({1:1800,2:2800,3:4200,4:6000})[Number(level)]||1800;
+}
+function hirePrice(level){
+return ({1:15000,2:45000,3:100000,4:200000})[Number(level)]||15000;
+}
 async function showApp(user){
 currentUser=user;
-
-const {data:profile,error}=await db
-.from("profiles")
-.select("username,role,balance")
-.eq("id",user.id)
-.maybeSingle();
-
+const {data:profile,error}=await db.from("profiles")
+.select("username,role,balance").eq("id",user.id).maybeSingle();
 if(error||!profile){
 showAuth();
 showMessage(error?"Profilfehler: "+error.message:"Profil nicht gefunden.");
 return;
 }
-
 currentProfile=profile;
 authSection.classList.add("hidden");
 appSection.classList.remove("hidden");
-
-document.getElementById("userInfo").textContent=
-(profile.username||user.email)+" | "+profile.role;
-
-document.getElementById("adminNav").classList.toggle(
-"hidden",profile.role!=="admin"
-);
-
+document.getElementById("userInfo").textContent=(profile.username||user.email)+" | "+profile.role;
+document.getElementById("adminNav").classList.toggle("hidden",profile.role!=="admin");
 await showPage("dashboard");
 }
 
 document.getElementById("authForm").addEventListener("submit",async event=>{
 event.preventDefault();
-
 const email=document.getElementById("email").value.trim();
 const password=document.getElementById("password").value;
 const username=document.getElementById("username").value.trim();
 const button=document.getElementById("authButton");
-
 button.disabled=true;
 showMessage("Bitte warten...","success");
-
 try{
 if(isRegistering){
-if(username.length<3){
-showMessage("Benutzername braucht mindestens 3 Zeichen.");
-return;
-}
-
-const {data,error}=await db.auth.signUp({
-email,password,options:{data:{username}}
-});
+if(username.length<3){showMessage("Benutzername braucht mindestens 3 Zeichen.");return;}
+const {data,error}=await db.auth.signUp({email,password,options:{data:{username}}});
 if(error)throw error;
-
-if(data.session){
-await showApp(data.user);
-}else{
-showMessage("Registrierung erfolgreich. Bitte E-Mail bestätigen und danach anmelden.","success");
-}
+if(data.session)await showApp(data.user);
+else showMessage("Registrierung erfolgreich. Bitte E-Mail bestätigen und danach anmelden.","success");
 }else{
 const {data,error}=await db.auth.signInWithPassword({email,password});
 if(error)throw error;
 await showApp(data.user);
 }
-}catch(error){
-showMessage(error.message);
-}finally{
-button.disabled=false;
-}
+}catch(error){showMessage(error.message);}
+finally{button.disabled=false;}
 });
-
 document.getElementById("switchAuth").addEventListener("click",event=>{
 event.preventDefault();
 isRegistering=!isRegistering;
-
 document.getElementById("authTitle").textContent=isRegistering?"Konto erstellen":"Anmelden";
 document.getElementById("authButton").textContent=isRegistering?"Registrieren":"Anmelden";
 document.getElementById("username").classList.toggle("hidden",!isRegistering);
@@ -219,49 +194,26 @@ document.getElementById("switchAuth").textContent=isRegistering?"Anmelden":"Regi
 document.getElementById("password").autocomplete=isRegistering?"new-password":"current-password";
 showMessage("");
 });
-
 document.getElementById("logoutButton").addEventListener("click",async()=>{
-stopTimer();
-await db.auth.signOut();
-currentUser=null;
-currentProfile=null;
-activeFlight=null;
-showAuth();
+stopTimer();await db.auth.signOut();
+currentUser=null;currentProfile=null;activeFlight=null;showAuth();
 });
 
 async function showPage(page){
 if(!currentProfile)return;
-stopTimer();
-currentPage=page;
-
+stopTimer();currentPage=page;
 const content=document.getElementById("content");
-
-if(page==="admin"&&currentProfile.role!=="admin"){
-content.innerHTML="<div class='card'>Kein Zugriff.</div>";
+if((page==="admin"||page==="shop"||page==="hangar")&&currentProfile.role!=="admin"){
+content.innerHTML="<div class='card'>Dieser Bereich ist nur für Administratoren verfügbar.</div>";
 return;
 }
-
 if(page==="dashboard"){
 let financeHTML="";
-
 if(currentProfile.role==="admin"){
-const {data:finance,error}=await db
-.from("company_finances")
-.select("balance")
-.eq("id",1)
-.maybeSingle();
-
-if(error){
-financeHTML="<div class='card error'>Firmenkasse konnte nicht geladen werden: "+escapeHTML(error.message)+"</div>";
-}else{
-financeHTML=`
-<div class="stat">
-<strong>${formatMoney(finance?.balance||0)}</strong>
-<p>Firmenkasse</p>
-</div>`;
+const {data:finance,error}=await db.from("company_finances").select("balance").eq("id",1).maybeSingle();
+financeHTML=error?"<div class='card error'>Firmenkasse konnte nicht geladen werden: "+escapeHTML(error.message)+"</div>":
+`<div class="stat"><strong>${formatMoney(finance?.balance||0)}</strong><p>Firmenkasse</p></div>`;
 }
-}
-
 content.innerHTML=`
 <div class="card">
 <h2>Willkommen bei MSFS Airline</h2>
@@ -271,274 +223,430 @@ content.innerHTML=`
 </div>
 <div class="stats">
 <div class="stat"><strong>${Number(currentProfile.balance||0).toFixed(2)} €</strong><p>Persönliches Guthaben</p></div>
-<div class="stat"><strong>✈</strong><p>MSFS Airline</p></div>
-${financeHTML}
+<div class="stat"><strong>✈</strong><p>MSFS Airline</p></div>${financeHTML}
 </div>`;
 return;
 }
-
-if(page==="hangar"||page==="shop"){
+if(page==="shop"){
 content.innerHTML=`
 <div class="card">
-<h2>${page==="hangar"?"Dein Hangar":"Flugzeug-Shop"}</h2>
-<p>Dieser Bereich wird noch eingerichtet.</p>
-</div>`;
-return;
-}
-
-if(page==="flights"){
-content.innerHTML=`
-<div class="card">
-<h2>Flugplan</h2>
-<p>Geplante Flüge deiner Airline.</p>
-<div id="flightList">Lade Flüge...</div>
-</div>`;
-await loadFlights();
-if(currentProfile.role==="admin"){
-adminRefreshInterval=setInterval(loadFlights,1000);
-}
-return;
-}
-
-if(page==="myflights"){
-content.innerHTML=`
-<div class="card">
-<h2>Meine Flüge</h2>
-<div id="myFlightList">Lade deine Flüge...</div>
+<h2>KI-Piloten Shop</h2>
+<p>Du kannst günstige Anfänger einstellen oder fertig ausgebildete Piloten kaufen.</p>
+<h3>Eigene Piloten einstellen</h3>
+<form id="newTraineeForm">
+<label>Name des neuen Piloten</label>
+<input name="name" placeholder="z. B. Max Mustermann" required>
+<label>Startflughafen (ICAO)</label>
+<input name="airport" value="LOWW" maxlength="4" required>
+<p class="small">Start als Co-Pilot Kurzstrecke. Monatsgehalt: 1.800 €.</p>
+<button type="submit">Anfänger einstellen</button>
+</form>
+<hr>
+<h3>Fertig ausgebildete Piloten kaufen</h3>
+<div id="readyPilotOffers"></div>
+<p id="shopMessage"></p>
 </div>
-<div id="activeFlightArea"></div>`;
-await loadMyFlights();
+<div class="card">
+<h2>Deine KI-Piloten</h2>
+<div id="aiPilotList">Lade Piloten...</div>
+</div>
+<div class="card">
+<h2>Monatsgehälter bezahlen</h2>
+<p>Die Zahlung wird in der Gehaltsliste gespeichert und vom Firmenkonto abgezogen.</p>
+<button onclick="paySalaries()">Gehälter bezahlen</button>
+<p id="salaryMessage"></p>
+</div>`;
+renderPilotOffers();
+await loadAIPilots();
 return;
 }
-
+if(page==="hangar"){
+content.innerHTML=`
+<div class="card">
+<h2>Flugzeug-Shop</h2>
+<form id="buyAircraftForm">
+<label>Flugzeugname</label>
+<input name="name" placeholder="Airbus A320" required>
+<label>Flugzeugtyp / Klasse</label>
+<select name="type">
+<option value="short">Kurzstrecke</option>
+<option value="long">Langstrecke</option>
+</select>
+<label>Hersteller</label>
+<input name="manufacturer" placeholder="Airbus">
+<label>Kaufpreis (€)</label>
+<input name="price" type="number" min="1" value="8500000" required>
+<label>Betriebskosten pro Flugstunde (€)</label>
+<input name="cost" type="number" min="0" value="800" required>
+<label>Aktueller Flughafen (ICAO)</label>
+<input name="airport" value="LOWW" maxlength="4" required>
+<button type="submit">Flugzeug kaufen</button>
+</form>
+<p id="hangarMessage"></p>
+</div>
+<div class="card">
+<h2>Deine Flotte</h2>
+<div id="aircraftList">Lade Flugzeuge...</div>
+</div>`;
+document.getElementById("buyAircraftForm").addEventListener("submit",buyAircraft);
+await loadAircraft();
+return;
+}
+if(page==="flights"){
+content.innerHTML=`<div class="card"><h2>Flugplan</h2><p>Geplante Flüge deiner Airline.</p><div id="flightList">Lade Flüge...</div></div>`;
+await loadFlights();
+if(currentProfile.role==="admin")adminRefreshInterval=setInterval(loadFlights,1000);
+return;
+}
+if(page==="myflights"){
+content.innerHTML=`<div class="card"><h2>Meine Flüge</h2><div id="myFlightList">Lade deine Flüge...</div></div><div id="activeFlightArea"></div>`;
+await loadMyFlights();return;
+}
 if(page==="admin"){
 content.innerHTML=`
-<div class="card">
-<h2>Firmenfinanzen</h2>
-<div id="financeArea">Lade Firmenkasse...</div>
-</div>
-
+<div class="card"><h2>Firmenfinanzen</h2><div id="financeArea">Lade Firmenkasse...</div></div>
 <div class="card">
 <h2>Neuen Flug erstellen</h2>
 <form id="createFlightForm">
-<label>Abflug Flughafen (ICAO)</label>
-<input name="departure" placeholder="z. B. LOWW" maxlength="4" required>
-
-<label>Ankunft Flughafen (ICAO)</label>
-<input name="arrival" placeholder="z. B. EDDF" maxlength="4" required>
-
-<label>Flugzeug</label>
-<input name="aircraft" placeholder="z. B. Airbus A320">
-
-<label>Pilot zuweisen</label>
-<select name="pilot" id="pilotSelect" required>
-<option value="">Piloten werden geladen...</option>
-</select>
-
-<label>Economy Ticketpreis (€)</label>
-<input name="economyPrice" type="number" min="1" value="150" required>
-
-<label>Business Ticketpreis (€)</label>
-<input name="businessPrice" type="number" min="1" value="450" required>
-
-<label>Gesamte Sitzplätze</label>
-<input name="totalSeats" type="number" min="1" value="180" required>
-
-<label>Business Sitzplätze</label>
-<input name="businessSeats" type="number" min="0" value="20" required>
-
+<label>Abflug Flughafen (ICAO)</label><input name="departure" placeholder="LOWW" maxlength="4" required>
+<label>Ankunft Flughafen (ICAO)</label><input name="arrival" placeholder="EDDF" maxlength="4" required>
+<label>Flugzeug</label><input name="aircraft" placeholder="Airbus A320" required>
+<label>Pilot zuweisen</label><select name="pilot" id="pilotSelect" required><option value="">Piloten werden geladen...</option></select>
+<label>Economy Ticketpreis (€)</label><input name="economyPrice" type="number" min="1" value="150" required>
+<label>Business Ticketpreis (€)</label><input name="businessPrice" type="number" min="1" value="450" required>
+<label>Gesamte Sitzplätze</label><input name="totalSeats" type="number" min="1" value="180" required>
+<label>Business Sitzplätze</label><input name="businessSeats" type="number" min="0" value="20" required>
 <button type="submit">Flug erstellen</button>
-</form>
-<p id="flightMessage"></p>
+</form><p id="flightMessage"></p>
 </div>
-
-<div class="card">
-<h2>Alle Flüge und Einnahmen</h2>
-<p class="small">Live-Anzeige aktualisiert sich jede Sekunde.</p>
-<div id="flightList">Lade Flüge...</div>
-</div>`;
-
+<div class="card"><h2>Alle Flüge und Einnahmen</h2><div id="flightList">Lade Flüge...</div></div>`;
 await loadPilots();
 document.getElementById("createFlightForm").addEventListener("submit",createFlight);
-await loadFinance();
-await loadFlights();
-adminRefreshInterval=setInterval(async()=>{
-await loadFinance();
-await loadFlights();
-},1000);
+await loadFinance();await loadFlights();
+adminRefreshInterval=setInterval(async()=>{await loadFinance();await loadFlights();},1000);
 }
+}
+
+function renderPilotOffers(){
+const offers=[
+{level:1,name:"Co-Pilot Kurzstrecke",price:15000,salary:1800,short:true,long:false},
+{level:2,name:"Co-Pilot Langstrecke",price:45000,salary:2800,short:true,long:true},
+{level:3,name:"First Officer",price:100000,salary:4200,short:true,long:true},
+{level:4,name:"Captain",price:200000,salary:6000,short:true,long:true}
+];
+document.getElementById("readyPilotOffers").innerHTML=offers.map(o=>`
+<div class="flight-card">
+<h3>${o.name}</h3>
+<p>Kaufpreis: ${formatMoney(o.price)}</p>
+<p>Monatsgehalt: ${formatMoney(o.salary)}</p>
+<button onclick="buyReadyPilot(${o.level})">Diesen Piloten kaufen</button>
+</div>`).join("");
+}
+
+async function changeCompanyBalance(amount){
+const {data:finance,error}=await db.from("company_finances").select("balance").eq("id",1).single();
+if(error)throw new Error("Firmenkasse: "+error.message);
+const balance=Number(finance.balance||0);
+if(balance<amount)throw new Error("Nicht genug Geld in der Firmenkasse.");
+const {error:updateError}=await db.from("company_finances").update({balance:balance-amount}).eq("id",1);
+if(updateError)throw new Error("Geld konnte nicht abgebucht werden: "+updateError.message);
+return balance-amount;
+}
+
+async function loadAIPilots(){
+const area=document.getElementById("aiPilotList");if(!area)return;
+const {data:pilots,error}=await db.from("ai_pilots").select("*").order("created_at",{ascending:false});
+if(error){area.innerHTML="<p class='error'>"+escapeHTML(error.message)+"</p>";return;}
+if(!pilots?.length){area.innerHTML="<p>Noch keine KI-Piloten eingestellt.</p>";return;}
+const {data:training}=await db.from("pilot_training").select("*").order("created_at",{ascending:false});
+area.innerHTML=pilots.map(p=>{
+const t=(training||[]).find(x=>x.pilot_id===p.id&&x.status==="active");
+return `<div class="flight-card">
+<h3>${escapeHTML(p.full_name)}</h3>
+<p><strong>${rankName(p.level)}</strong></p>
+<p>Erfahrung: ${p.experience} Punkte</p>
+<p>Monatsgehalt: ${formatMoney(p.monthly_salary)}</p>
+<p>Standort: ${escapeHTML(p.current_airport)}</p>
+<p>Status: ${escapeHTML(p.status)}</p>
+<p>Kurzstrecke: ${p.short_range_license?"Ja":"Nein"} | Langstrecke: ${p.long_range_license?"Ja":"Nein"}</p>
+<p>Flugzeug-ID: ${p.assigned_aircraft_id||"Keines zugewiesen"}</p>
+${t?`<p>Aktive Schulung: ${escapeHTML(t.training_type)} (${t.progress}%)</p>
+<button onclick="completeTraining(${t.id},${p.id},'${t.training_type}')">Schulung abschließen</button>`:""}
+<label>Flugzeug zuweisen</label>
+<select id="aircraftFor-${p.id}"><option value="">Flugzeug auswählen</option></select>
+<button onclick="assignAircraft(${p.id})">Flugzeug zuweisen</button>
+<h4>Flugschule</h4>
+<button onclick="startTraining(${p.id},'short_range')">Kurzstrecke schulen</button>
+<button onclick="startTraining(${p.id},'long_range')">Langstrecke schulen</button>
+<button onclick="promotePilot(${p.id})">Beförderung prüfen</button>
+</div>`;
+}).join("");
+await loadAircraftOptions(pilots);
+}
+
+async function loadAircraftOptions(pilots){
+const {data:aircraft}=await db.from("fleet_aircraft").select("*").order("created_at",{ascending:false});
+(pilots||[]).forEach(p=>{
+const select=document.getElementById("aircraftFor-"+p.id);if(!select)return;
+select.innerHTML="<option value=''>Flugzeug auswählen</option>"+(aircraft||[]).map(a=>
+`<option value="${a.id}" ${p.assigned_aircraft_id===a.id?"selected":""}>${escapeHTML(a.aircraft_name)} (${escapeHTML(a.current_airport)})</option>`
+).join("");
+});
+}
+
+async function hireTrainee(event){
+event.preventDefault();if(!adminOnly())return;
+const form=new FormData(event.target);
+const name=String(form.get("name")||"").trim();
+const airport=String(form.get("airport")||"").trim().toUpperCase();
+if(!/^[A-Z]{4}$/.test(airport)){alert("Bitte einen gültigen ICAO-Code eingeben.");return;}
+try{
+await changeCompanyBalance(5000);
+const {error}=await db.from("ai_pilots").insert({
+full_name:name,level:1,experience:0,monthly_salary:salaryForLevel(1),
+current_airport:airport,status:"ground",short_range_license:false,long_range_license:false
+});
+if(error){await changeCompanyBalance(-5000);throw error;}
+document.getElementById("shopMessage").textContent="Anfänger eingestellt. Einstellungskosten: 5.000 €";
+document.getElementById("shopMessage").className="success";
+event.target.reset();await loadAIPilots();
+}catch(error){alert("Fehler: "+error.message);}
+}
+
+async function buyReadyPilot(level){
+if(!adminOnly())return;
+const price=hirePrice(level);
+const name=prompt("Name des Piloten:");
+if(!name?.trim())return;
+const airport=(prompt("Startflughafen ICAO:","LOWW")||"").toUpperCase();
+if(!/^[A-Z]{4}$/.test(airport)){alert("Ungültiger ICAO-Code.");return;}
+try{
+await changeCompanyBalance(price);
+const {error}=await db.from("ai_pilots").insert({
+full_name:name.trim(),level,experience:level*100,
+monthly_salary:salaryForLevel(level),current_airport:airport,status:"ground",
+short_range_license:true,long_range_license:level>=2
+});
+if(error){await changeCompanyBalance(-price);throw error;}
+alert("Fertig ausgebildeter Pilot wurde eingestellt.");
+await loadAIPilots();
+}catch(error){alert("Fehler: "+error.message);}
+}
+
+async function startTraining(pilotId,type){
+if(!adminOnly())return;
+const {data:pilot,error}=await db.from("ai_pilots").select("*").eq("id",pilotId).single();
+if(error){alert(error.message);return;}
+if(type==="long_range"&&!pilot.short_range_license){
+alert("Der Pilot muss zuerst die Kurzstreckenschulung bestehen.");return;
+}
+if(pilot.status==="training"){alert("Dieser Pilot ist bereits in einer Schulung.");return;}
+const cost=type==="short_range"?3000:8000;
+if(!confirm("Schulung starten? Kosten: "+formatMoney(cost)))return;
+try{
+await changeCompanyBalance(cost);
+const {error:insertError}=await db.from("pilot_training").insert({
+pilot_id:pilotId,training_type:type,duration_hours:type==="short_range"?10:25,
+progress:0,training_cost:cost,status:"active"
+});
+if(insertError){await changeCompanyBalance(-cost);throw insertError;}
+const {error:updateError}=await db.from("ai_pilots").update({status:"training"}).eq("id",pilotId);
+if(updateError)throw updateError;
+alert("Schulung gestartet. Du kannst sie nach Abschluss über den Button beenden.");
+await loadAIPilots();
+}catch(error){alert("Fehler: "+error.message);}
+}
+
+async function completeTraining(trainingId,pilotId,type){
+if(!adminOnly())return;
+if(!confirm("Schulung als bestanden markieren?"))return;
+const {error:trainingError}=await db.from("pilot_training").update({progress:100,status:"completed"}).eq("id",trainingId);
+if(trainingError){alert(trainingError.message);return;}
+const {data:pilot,error}=await db.from("ai_pilots").select("*").eq("id",pilotId).single();
+if(error){alert(error.message);return;}
+let update={status:"ground",experience:Number(pilot.experience||0)+100};
+if(type==="short_range")update.short_range_license=true;
+if(type==="long_range")update.long_range_license=true;
+const {error:updateError}=await db.from("ai_pilots").update(update).eq("id",pilotId);
+if(updateError){alert(updateError.message);return;}
+alert("Schulung bestanden. Lizenz wurde freigeschaltet.");
+await loadAIPilots();
+}
+
+async function promotePilot(id){
+if(!adminOnly())return;
+const {data:p,error}=await db.from("ai_pilots").select("*").eq("id",id).single();
+if(error){alert(error.message);return;}
+let next=Number(p.level)+1;
+if(next>4){alert("Dieser Pilot hat bereits den höchsten Rang.");return;}
+if(Number(p.experience)<next*100){alert("Noch nicht genug Flugerfahrung. Benötigt: "+(next*100)+" Punkte.");return;}
+if(next>=2&&!p.long_range_license){alert("Für diese Beförderung ist eine Langstreckenlizenz erforderlich.");return;}
+const {error:updateError}=await db.from("ai_pilots").update({
+level:next,monthly_salary:salaryForLevel(next)
+}).eq("id",id);
+if(updateError){alert(updateError.message);return;}
+alert("Beförderung: "+rankName(next));
+await loadAIPilots();
+}
+
+async function paySalaries(){
+if(!adminOnly())return;
+const message=document.getElementById("salaryMessage");
+try{
+const {data:pilots,error}=await db.from("ai_pilots").select("*");
+if(error)throw error;
+const month=new Date();month.setDate(1);
+const monthDate=month.toISOString().slice(0,10);
+let total=0;
+for(const p of (pilots||[])){
+const {data:existing,error:checkError}=await db.from("ai_pilot_payments")
+.select("id").eq("pilot_id",p.id).eq("payment_month",monthDate).maybeSingle();
+if(checkError)throw checkError;
+if(existing)continue;
+total+=Number(p.monthly_salary||0);
+}
+if(total===0){message.textContent="Für diesen Monat wurden die Gehälter bereits bezahlt.";return;}
+await changeCompanyBalance(total);
+for(const p of (pilots||[])){
+const {data:existing}=await db.from("ai_pilot_payments")
+.select("id").eq("pilot_id",p.id).eq("payment_month",monthDate).maybeSingle();
+if(existing)continue;
+const {error:insertError}=await db.from("ai_pilot_payments").insert({
+pilot_id:p.id,amount:p.monthly_salary,payment_month:monthDate
+});
+if(insertError)throw insertError;
+}
+message.textContent="Gehälter bezahlt: "+formatMoney(total);
+message.className="success";
+}catch(error){message.textContent="Fehler: "+error.message;message.className="error";}
+}
+
+async function buyAircraft(event){
+event.preventDefault();if(!adminOnly())return;
+const form=new FormData(event.target);
+const name=String(form.get("name")||"").trim();
+const type=String(form.get("type"));
+const manufacturer=String(form.get("manufacturer")||"").trim();
+const price=Number(form.get("price"));
+const cost=Number(form.get("cost"));
+const airport=String(form.get("airport")||"").toUpperCase();
+if(!name||!Number.isFinite(price)||price<=0||!Number.isFinite(cost)||cost<0||!/^[A-Z]{4}$/.test(airport)){
+alert("Bitte überprüfe deine Angaben.");return;
+}
+try{
+await changeCompanyBalance(price);
+const {error}=await db.from("fleet_aircraft").insert({
+aircraft_name:name,aircraft_type:type,manufacturer,
+purchase_price:price,hourly_cost:cost,current_airport:airport,status:"available"
+});
+if(error){await changeCompanyBalance(-price);throw error;}
+document.getElementById("hangarMessage").textContent="Flugzeug gekauft!";
+document.getElementById("hangarMessage").className="success";
+event.target.reset();await loadAircraft();
+}catch(error){alert("Fehler: "+error.message);}
+}
+
+async function loadAircraft(){
+const area=document.getElementById("aircraftList");if(!area)return;
+const {data:aircraft,error}=await db.from("fleet_aircraft").select("*").order("created_at",{ascending:false});
+if(error){area.innerHTML="<p class='error'>"+escapeHTML(error.message)+"</p>";return;}
+if(!aircraft?.length){area.innerHTML="<p>Dein Hangar ist noch leer.</p>";return;}
+const {data:pilots}=await db.from("ai_pilots").select("id,full_name,assigned_aircraft_id");
+area.innerHTML=aircraft.map(a=>{
+const assigned=(pilots||[]).find(p=>p.assigned_aircraft_id===a.id);
+return `<div class="flight-card">
+<h3>${escapeHTML(a.aircraft_name)}</h3>
+<p>Typ: ${escapeHTML(a.aircraft_type)}</p>
+<p>Hersteller: ${escapeHTML(a.manufacturer||"-")}</p>
+<p>Kaufpreis: ${formatMoney(a.purchase_price)}</p>
+<p>Betriebskosten: ${formatMoney(a.hourly_cost)} pro Stunde</p>
+<p>Standort: ${escapeHTML(a.current_airport)}</p>
+<p>Status: ${escapeHTML(a.status)}</p>
+<p>Pilot: ${escapeHTML(assigned?.full_name||"Nicht zugewiesen")}</p>
+</div>`;
+}).join("");
+}
+
+async function assignAircraft(pilotId){
+if(!adminOnly())return;
+const select=document.getElementById("aircraftFor-"+pilotId);
+const aircraftId=Number(select?.value);
+if(!aircraftId){alert("Bitte ein Flugzeug auswählen.");return;}
+const {error}=await db.from("ai_pilots").update({assigned_aircraft_id:aircraftId}).eq("id",pilotId);
+if(error){alert(error.message);return;}
+const {error:aircraftError}=await db.from("fleet_aircraft").update({status:"assigned"}).eq("id",aircraftId);
+if(aircraftError){alert(aircraftError.message);return;}
+alert("Flugzeug zugewiesen.");
+await loadAIPilots();await loadAircraft();
 }
 
 async function loadFinance(){
 const area=document.getElementById("financeArea");
 if(!area||currentProfile.role!=="admin")return;
-
-const {data,error}=await db
-.from("company_finances")
-.select("balance")
-.eq("id",1)
-.maybeSingle();
-
-if(error){
-area.innerHTML="<p class='error'>Fehler: "+escapeHTML(error.message)+"</p>";
-return;
-}
-
-const {data:transactions,error:transactionError}=await db
-.from("company_transactions")
-.select("amount");
-
-if(transactionError){
-area.innerHTML="<p class='error'>Einnahmen konnten nicht geladen werden: "+escapeHTML(transactionError.message)+"</p>";
-return;
-}
-
+const {data,error}=await db.from("company_finances").select("balance").eq("id",1).maybeSingle();
+if(error){area.innerHTML="<p class='error'>Fehler: "+escapeHTML(error.message)+"</p>";return;}
+const {data:transactions,error:transactionError}=await db.from("company_transactions").select("amount");
+if(transactionError){area.innerHTML="<p class='error'>Einnahmen konnten nicht geladen werden: "+escapeHTML(transactionError.message)+"</p>";return;}
 const total=(transactions||[]).reduce((sum,item)=>sum+Number(item.amount||0),0);
-
-area.innerHTML=`
-<div class="stats">
-<div class="stat">
-<strong>${formatMoney(data?.balance||0)}</strong>
-<p>Aktuelle Firmenkasse</p>
-</div>
-<div class="stat">
-<strong>${formatMoney(total)}</strong>
-<p>Gesamte Flugeinnahmen</p>
-</div>
+area.innerHTML=`<div class="stats">
+<div class="stat"><strong>${formatMoney(data?.balance||0)}</strong><p>Aktuelle Firmenkasse</p></div>
+<div class="stat"><strong>${formatMoney(total)}</strong><p>Gesamte Flugeinnahmen</p></div>
 </div>`;
 }
 
 async function loadPilots(){
-const select=document.getElementById("pilotSelect");
-if(!select)return;
-
+const select=document.getElementById("pilotSelect");if(!select)return;
 const {data,error}=await db.rpc("get_pilots");
-
-if(error){
-select.innerHTML="<option value=''>Fehler beim Laden der Piloten</option>";
-alert("Pilotenliste: "+error.message);
-return;
-}
-
-if(!data||data.length===0){
-select.innerHTML="<option value=''>Noch keine Piloten registriert</option>";
-return;
-}
-
-select.innerHTML="<option value=''>Pilot auswählen</option>"+
-data.map(p=>`<option value="${escapeHTML(p.user_id)}">${escapeHTML(p.username)}</option>`).join("");
+if(error){select.innerHTML="<option value=''>Fehler beim Laden der Piloten</option>";alert("Pilotenliste: "+error.message);return;}
+if(!data?.length){select.innerHTML="<option value=''>Noch keine Piloten registriert</option>";return;}
+select.innerHTML="<option value=''>Pilot auswählen</option>"+data.map(p=>
+`<option value="${escapeHTML(p.user_id)}">${escapeHTML(p.username)}</option>`).join("");
 }
 
 async function loadFlights(){
-const list=document.getElementById("flightList");
-if(!list)return;
-
-const {data:flights,error}=await db
-.from("airline_flights")
-.select("*")
-.order("created_at",{ascending:false});
-
-if(error){
-list.textContent="Fehler beim Laden: "+error.message;
-return;
-}
-
-if(!flights||flights.length===0){
-list.innerHTML="<p>Noch keine Flüge vorhanden.</p>";
-return;
-}
-
-const {data:history, error:historyError}=await db
-.from("pilot_active_flights")
+const list=document.getElementById("flightList");if(!list)return;
+const {data:flights,error}=await db.from("airline_flights").select("*").order("created_at",{ascending:false});
+if(error){list.textContent="Fehler beim Laden: "+error.message;return;}
+if(!flights?.length){list.innerHTML="<p>Noch keine Flüge vorhanden.</p>";return;}
+const {data:history,error:historyError}=await db.from("pilot_active_flights")
 .select("airline_flight_id,duration_seconds,status,started_at");
-
-if(historyError){
-list.textContent="Fehler beim Laden der Flugzeiten: "+historyError.message;
-return;
-}
-
-const durations={};
-const activeHistory={};
-
+if(historyError){list.textContent="Fehler beim Laden der Flugzeiten: "+historyError.message;return;}
+const durations={},activeHistory={};
 (history||[]).forEach(item=>{
-if(item.status==="completed"){
-durations[item.airline_flight_id]=item.duration_seconds;
-}
-if(item.status==="active"){
-activeHistory[item.airline_flight_id]=item;
-}
+if(item.status==="completed")durations[item.airline_flight_id]=item.duration_seconds;
+if(item.status==="active")activeHistory[item.airline_flight_id]=item;
 });
-
 let pilotNames={};
-
 if(currentProfile.role==="admin"){
 const {data:pilots}=await db.rpc("get_pilots");
 (pilots||[]).forEach(p=>pilotNames[p.user_id]=p.username);
 }
-
-let transactionAmounts={};
-let passengerCounts={};
-
+let transactionAmounts={},passengerCounts={};
 if(currentProfile.role==="admin"){
-const {data:transactions,error:transactionError}=await db
-.from("company_transactions")
-.select("flight_id,amount");
-
-if(transactionError){
-list.textContent="Fehler beim Laden der Einnahmen: "+transactionError.message;
-return;
+const {data:transactions,error:transactionError}=await db.from("company_transactions").select("flight_id,amount");
+if(transactionError){list.textContent="Fehler bei Einnahmen: "+transactionError.message;return;}
+(transactions||[]).forEach(t=>transactionAmounts[t.flight_id]=Number(t.amount||0));
+const {data:passengers,error:passengerError}=await db.from("flight_passengers").select("flight_id");
+if(passengerError){list.textContent="Fehler bei Passagieren: "+passengerError.message;return;}
+(passengers||[]).forEach(p=>passengerCounts[p.flight_id]=(passengerCounts[p.flight_id]||0)+1);
 }
-
-(transactions||[]).forEach(t=>{
-transactionAmounts[t.flight_id]=Number(t.amount||0);
-});
-
-const {data:passengers,error:passengerError}=await db
-.from("flight_passengers")
-.select("flight_id");
-
-if(passengerError){
-list.textContent="Fehler beim Laden der Passagiere: "+passengerError.message;
-return;
-}
-
-(passengers||[]).forEach(p=>{
-passengerCounts[p.flight_id]=(passengerCounts[p.flight_id]||0)+1;
-});
-}
-
 const now=Date.now();
-
 list.innerHTML=flights.map(flight=>{
 const historyItem=activeHistory[flight.id];
 const completedDuration=durations[flight.id];
-let durationText="Noch nicht abgeschlossen";
-let revenueHTML="";
-
+let durationText="Noch nicht abgeschlossen",revenueHTML="";
 if(historyItem){
 const seconds=Math.max(0,Math.floor((now-new Date(historyItem.started_at).getTime())/1000));
 durationText=formatDuration(seconds);
-
 if(currentProfile.role==="admin"){
-const liveRevenue=seconds*0.2778+(passengerCounts[flight.id]||0)*0.01389;
-revenueHTML=`
-<p class="money-counter" id="liveRevenue-${flight.id}">
-Live-Einnahmen: ${formatMoney(liveRevenue)}
-</p>`;
+const liveRevenue=seconds*.2778+(passengerCounts[flight.id]||0)*.01389;
+revenueHTML=`<p class="money-counter">Live-Einnahmen: ${formatMoney(liveRevenue)}</p>`;
 }
 }else if(completedDuration!==undefined){
 durationText=formatDuration(completedDuration);
-
-if(currentProfile.role==="admin"){
-revenueHTML=`
-<p class="money-counter">
-Flugeinnahmen: ${formatMoney(transactionAmounts[flight.id]||0)}
-</p>`;
+if(currentProfile.role==="admin")revenueHTML=`<p class="money-counter">Flugeinnahmen: ${formatMoney(transactionAmounts[flight.id]||0)}</p>`;
 }
-}
-
-return `
-<div class="flight-card">
+return `<div class="flight-card">
 <h3>${escapeHTML(flight.flight_number)}</h3>
 <p><strong>${escapeHTML(flight.departure_icao)} → ${escapeHTML(flight.arrival_icao)}</strong></p>
 <p>Flugzeug: ${escapeHTML(flight.aircraft_name||"Nicht angegeben")}</p>
@@ -547,371 +655,140 @@ return `
 <p>Business: ${Number(flight.business_price).toFixed(2)} €</p>
 <p>Sitzplätze: ${flight.total_seats}</p>
 <p>Status: ${escapeHTML(flight.status)}</p>
-<p><strong>Flugzeit:</strong> ${durationText}</p>
-${revenueHTML}
-${currentProfile.role==="admin"?`
-<button onclick="generatePassengers(${Number(flight.id)})">
-Passagiere automatisch generieren
-</button>
-`:""}
+<p><strong>Flugzeit:</strong> ${durationText}</p>${revenueHTML}
+${currentProfile.role==="admin"?`<button onclick="generatePassengers(${Number(flight.id)})">Passagiere automatisch generieren</button>`:""}
 </div>`;
 }).join("");
 }
 
 async function createFlight(event){
 event.preventDefault();
-
-const form=event.target;
-const message=document.getElementById("flightMessage");
-const values=new FormData(form);
-
+const form=event.target,message=document.getElementById("flightMessage"),values=new FormData(form);
 const departure=String(values.get("departure")||"").trim().toUpperCase();
 const arrival=String(values.get("arrival")||"").trim().toUpperCase();
 const pilot=String(values.get("pilot")||"");
 const aircraft=String(values.get("aircraft")||"");
-const economy=Number(values.get("economyPrice"));
-const business=Number(values.get("businessPrice"));
-const seats=Number(values.get("totalSeats"));
-const businessSeats=Number(values.get("businessSeats"));
-
-if(!/^[A-Z]{4}$/.test(departure)||!/^[A-Z]{4}$/.test(arrival)){
-message.textContent="Bitte gültige 4-stellige ICAO-Codes eingeben.";
-message.className="error";
-return;
-}
-
-if(departure===arrival){
-message.textContent="Abflug und Ziel dürfen nicht gleich sein.";
-message.className="error";
-return;
-}
-
-if(!pilot||!aircraft){
-message.textContent="Bitte Pilot und Flugzeug auswählen.";
-message.className="error";
-return;
-}
-
-if(
-!Number.isFinite(economy)||
-!Number.isFinite(business)||
-!Number.isInteger(seats)||
-!Number.isInteger(businessSeats)||
-economy<0||
-business<0||
-seats<=0||
-businessSeats<0||
-businessSeats>seats
-){
-message.textContent="Bitte überprüfe Preise und Sitzplätze.";
-message.className="error";
-return;
-}
-
-const {data,error}=await db.rpc("create_airline_flight",{
-p_departure:departure,
-p_arrival:arrival,
-p_aircraft:aircraft,
-p_pilot:pilot,
-p_economy_price:economy,
-p_business_price:business,
-p_total_seats:seats,
-p_business_seats:businessSeats
+const economy=Number(values.get("economyPrice")),business=Number(values.get("businessPrice"));
+const seats=Number(values.get("totalSeats")),businessSeats=Number(values.get("businessSeats"));
+if(!/^[A-Z]{4}$/.test(departure)||!/^[A-Z]{4}$/.test(arrival)){message.textContent="Bitte gültige 4-stellige ICAO-Codes eingeben.";return;}
+if(departure===arrival){message.textContent="Abflug und Ziel dürfen nicht gleich sein.";return;}
+if(!pilot||!aircraft){message.textContent="Bitte Pilot und Flugzeug auswählen.";return;}
+if(!Number.isFinite(economy)||!Number.isFinite(business)||!Number.isInteger(seats)||!Number.isInteger(businessSeats)||economy<0||business<0||seats<=0||businessSeats<0||businessSeats>seats){message.textContent="Bitte überprüfe Preise und Sitzplätze.";return;}
+const {error}=await db.rpc("create_airline_flight",{
+p_departure:departure,p_arrival:arrival,p_aircraft:aircraft,p_pilot:pilot,
+p_economy_price:economy,p_business_price:business,p_total_seats:seats,p_business_seats:businessSeats
 });
-
-if(error){
-message.textContent="Fehler: "+error.message;
-message.className="error";
-return;
-}
-
-message.textContent="Flug erfolgreich erstellt! Passagiere wurden automatisch generiert.";
-message.className="success";
-
-form.reset();
-await loadFlights();
-await loadPilots();
+if(error){message.textContent="Fehler: "+error.message;message.className="error";return;}
+message.textContent="Flug erfolgreich erstellt!";
+message.className="success";form.reset();await loadFlights();await loadPilots();
 }
 
 async function generatePassengers(flightId){
 if(!confirm("Passagiere für diesen Flug generieren? Bitte nur einmal pro Flug."))return;
-
-const {data:existing,error:checkError}=await db
-.from("flight_passengers")
-.select("id")
-.eq("flight_id",flightId)
-.limit(1);
-
-if(checkError){
-alert("Passagierprüfung fehlgeschlagen: "+checkError.message);
-return;
-}
-
-if(existing&&existing.length){
-alert("Für diesen Flug wurden bereits Passagiere generiert.");
-return;
-}
-
-const {data,error}=await db.rpc(
-"generate_flight_passengers",
-{p_flight_id:flightId}
-);
-
-if(error){
-alert("Fehler: "+error.message);
-return;
-}
-
+const {data:existing,error:checkError}=await db.from("flight_passengers").select("id").eq("flight_id",flightId).limit(1);
+if(checkError){alert(checkError.message);return;}
+if(existing?.length){alert("Für diesen Flug wurden bereits Passagiere generiert.");return;}
+const {data,error}=await db.rpc("generate_flight_passengers",{p_flight_id:flightId});
+if(error){alert(error.message);return;}
 alert(data+" Passagiere wurden generiert.");
 }
 
 async function loadMyFlights(){
-const list=document.getElementById("myFlightList");
-if(!list)return;
-
-const {data:flights,error}=await db
-.from("airline_flights")
-.select("*")
-.eq("assigned_pilot_id",currentUser.id)
-.order("created_at",{ascending:false});
-
-if(error){
-list.textContent="Fehler: "+error.message;
-return;
-}
-
-const {data:history,error:historyError}=await db
-.from("pilot_active_flights")
-.select("airline_flight_id,duration_seconds,status")
-.eq("pilot_id",currentUser.id);
-
-if(historyError){
-list.textContent="Fehler beim Laden der Flugzeiten: "+historyError.message;
-return;
-}
-
+const list=document.getElementById("myFlightList");if(!list)return;
+const {data:flights,error}=await db.from("airline_flights").select("*").eq("assigned_pilot_id",currentUser.id).order("created_at",{ascending:false});
+if(error){list.textContent="Fehler: "+error.message;return;}
+const {data:history,error:historyError}=await db.from("pilot_active_flights").select("airline_flight_id,duration_seconds,status").eq("pilot_id",currentUser.id);
+if(historyError){list.textContent="Fehler bei Flugzeiten: "+historyError.message;return;}
 const completed={};
-(history||[]).forEach(item=>{
-if(item.status==="completed"){
-completed[item.airline_flight_id]=item.duration_seconds;
-}
-});
-
-if(!flights||flights.length===0){
-list.innerHTML="<p>Dir wurden noch keine Flüge zugewiesen.</p>";
-}else{
-list.innerHTML=flights.map(f=>{
-const isCompleted=completed[f.id]!==undefined;
-
-return `
-<div class="flight-card">
+(history||[]).forEach(item=>{if(item.status==="completed")completed[item.airline_flight_id]=item.duration_seconds;});
+if(!flights?.length)list.innerHTML="<p>Dir wurden noch keine Flüge zugewiesen.</p>";
+else list.innerHTML=flights.map(f=>{
+const done=completed[f.id]!==undefined;
+return `<div class="flight-card">
 <h3>${escapeHTML(f.flight_number)}</h3>
 <p><strong>${escapeHTML(f.departure_icao)} → ${escapeHTML(f.arrival_icao)}</strong></p>
 <p>Flugzeug: ${escapeHTML(f.aircraft_name||"Nicht angegeben")}</p>
-<p>Status: ${isCompleted?"Abgeschlossen":escapeHTML(f.status)}</p>
-${isCompleted?`
-<p><strong>Deine Flugzeit: ${formatDuration(completed[f.id])}</strong></p>
-`:`
-<label>Deine Abflugzeit</label>
-<input type="datetime-local" id="departure-${f.id}"
-value="${f.departure_time?new Date(f.departure_time).toISOString().slice(0,16):""}">
-<button onclick="startFlight(${f.id})">Flug starten</button>
-`}
+<p>Status: ${done?"Abgeschlossen":escapeHTML(f.status)}</p>
+${done?`<p><strong>Deine Flugzeit: ${formatDuration(completed[f.id])}</strong></p>`:
+`<label>Deine Abflugzeit</label><input type="datetime-local" id="departure-${f.id}" value="${f.departure_time?new Date(f.departure_time).toISOString().slice(0,16):""}">
+<button onclick="startFlight(${f.id})">Flug starten</button>`}
 </div>`;
 }).join("");
-}
-
 await loadActiveFlight();
 }
 
 async function startFlight(flightId){
 const input=document.getElementById("departure-"+flightId);
-if(!input||!input.value){
-alert("Bitte zuerst deine Abflugzeit festlegen.");
-return;
-}
-
+if(!input?.value){alert("Bitte zuerst deine Abflugzeit festlegen.");return;}
 const departureDate=new Date(input.value);
-if(Number.isNaN(departureDate.getTime())){
-alert("Ungültige Abflugzeit.");
-return;
-}
-
-const {error:updateError}=await db
-.from("airline_flights")
-.update({departure_time:departureDate.toISOString()})
-.eq("id",flightId)
-.eq("assigned_pilot_id",currentUser.id);
-
-if(updateError){
-alert("Abflugzeit konnte nicht gespeichert werden: "+updateError.message);
-return;
-}
-
-const {data,error}=await db.rpc("start_pilot_flight",{
-p_airline_flight_id:flightId
-});
-
-if(error){
-alert("Flugstart fehlgeschlagen: "+error.message);
-return;
-}
-
-alert("Flug gestartet!");
-await loadActiveFlight();
+if(Number.isNaN(departureDate.getTime())){alert("Ungültige Abflugzeit.");return;}
+const {error:updateError}=await db.from("airline_flights").update({departure_time:departureDate.toISOString()}).eq("id",flightId).eq("assigned_pilot_id",currentUser.id);
+if(updateError){alert(updateError.message);return;}
+const {error}=await db.rpc("start_pilot_flight",{p_airline_flight_id:flightId});
+if(error){alert(error.message);return;}
+alert("Flug gestartet!");await loadActiveFlight();
 }
 
 async function loadActiveFlight(){
-const area=document.getElementById("activeFlightArea");
-if(!area)return;
-
-const {data,error}=await db
-.from("pilot_active_flights")
-.select("*")
-.eq("pilot_id",currentUser.id)
-.eq("status","active")
-.maybeSingle();
-
-if(error){
-area.innerHTML="<div class='card error'>Fehler beim Laden des aktiven Fluges: "+escapeHTML(error.message)+"</div>";
-return;
-}
-
+const area=document.getElementById("activeFlightArea");if(!area)return;
+const {data,error}=await db.from("pilot_active_flights").select("*").eq("pilot_id",currentUser.id).eq("status","active").maybeSingle();
+if(error){area.innerHTML="<div class='card error'>"+escapeHTML(error.message)+"</div>";return;}
 activeFlight=data;
-
-if(!activeFlight){
-area.innerHTML="";
-return;
-}
-
-const {data:flight}=await db
-.from("airline_flights")
-.select("flight_number,departure_icao,arrival_icao")
-.eq("id",activeFlight.airline_flight_id)
-.maybeSingle();
-
-area.innerHTML=`
-<div class="card">
+if(!activeFlight){area.innerHTML="";return;}
+const {data:flight}=await db.from("airline_flights").select("flight_number,departure_icao,arrival_icao").eq("id",activeFlight.airline_flight_id).maybeSingle();
+area.innerHTML=`<div class="card">
 <h2>Aktiver Flug ${escapeHTML(flight?.flight_number||"")}</h2>
 <p>${escapeHTML(flight?.departure_icao||"")} → ${escapeHTML(flight?.arrival_icao||"")}</p>
-<p class="small">Flugzeit</p>
-<div class="timer" id="flightTimer">00:00:00</div>
-<h3>Flug-Checkliste</h3>
-<div id="checklist"></div>
+<p class="small">Flugzeit</p><div class="timer" id="flightTimer">00:00:00</div>
+<h3>Flug-Checkliste</h3><div id="checklist"></div>
 <button id="finishFlightButton" onclick="finishFlight()">FLUG FERTIGSTELLEN</button>
 </div>`;
-
-renderChecklist();
-updateTimer();
-timerInterval=setInterval(updateTimer,1000);
+renderChecklist();updateTimer();timerInterval=setInterval(updateTimer,1000);
 }
-
 function updateTimer(){
 if(!activeFlight)return;
 const seconds=Math.floor((Date.now()-new Date(activeFlight.started_at).getTime())/1000);
 const timer=document.getElementById("flightTimer");
 if(timer)timer.textContent=formatDuration(seconds);
 }
-
 function renderChecklist(){
-const checklist=document.getElementById("checklist");
-if(!checklist||!activeFlight)return;
-
-const items=[
-["passengers_on_board","Passagiere an Bord"],
-["ready_for_departure","Start bereit"],
-["cruise_altitude_reached","Reiseflughöhe erreicht"],
-["descent_started","Sinkflug"],
-["landed","Gelandet"]
-];
-
+const checklist=document.getElementById("checklist");if(!checklist||!activeFlight)return;
+const items=[["passengers_on_board","Passagiere an Bord"],["ready_for_departure","Start bereit"],["cruise_altitude_reached","Reiseflughöhe erreicht"],["descent_started","Sinkflug"],["landed","Gelandet"]];
 checklist.innerHTML=items.map(([key,label])=>`
-<label class="check-row">
-<input type="checkbox" ${activeFlight[key]?"checked":""}
-onchange="updateChecklist('${key}',this.checked)">
-<span>${label}</span>
-</label>
-`).join("");
+<label class="check-row"><input type="checkbox" ${activeFlight[key]?"checked":""} onchange="updateChecklist('${key}',this.checked)"><span>${label}</span></label>`).join("");
 }
-
 async function updateChecklist(key,value){
-const allowed=[
-"passengers_on_board",
-"ready_for_departure",
-"cruise_altitude_reached",
-"descent_started",
-"landed"
-];
-
+const allowed=["passengers_on_board","ready_for_departure","cruise_altitude_reached","descent_started","landed"];
 if(!allowed.includes(key)||!activeFlight)return;
-
-const {error}=await db
-.from("pilot_active_flights")
-.update({[key]:value})
-.eq("id",activeFlight.id);
-
-if(error){
-alert("Checkliste konnte nicht gespeichert werden: "+error.message);
-await loadActiveFlight();
-return;
-}
-
+const {error}=await db.from("pilot_active_flights").update({[key]:value}).eq("id",activeFlight.id);
+if(error){alert(error.message);await loadActiveFlight();return;}
 activeFlight[key]=value;
 }
-
 async function finishFlight(){
 if(!activeFlight)return;
-
 if(!activeFlight.landed){
 if(!confirm("Du hast 'Gelandet' noch nicht abgehakt. Flug trotzdem fertigstellen?"))return;
-}else if(!confirm("Flug wirklich fertigstellen und Flugzeit speichern?")){
-return;
-}
-
-const button=document.getElementById("finishFlightButton");
-if(button)button.disabled=true;
-
-const {data,error}=await db.rpc("finish_pilot_flight",{
-p_flight_id:activeFlight.id
-});
-
-if(error){
-alert("Fehler: "+error.message);
-if(button)button.disabled=false;
-return;
-}
-
-stopTimer();
-activeFlight=null;
+}else if(!confirm("Flug wirklich fertigstellen und Flugzeit speichern?"))return;
+const button=document.getElementById("finishFlightButton");if(button)button.disabled=true;
+const {data,error}=await db.rpc("finish_pilot_flight",{p_flight_id:activeFlight.id});
+if(error){alert(error.message);if(button)button.disabled=false;return;}
+stopTimer();activeFlight=null;
 alert("Flug abgeschlossen! Deine Flugzeit: "+formatDuration(data));
 await showPage("myflights");
 }
 
+document.getElementById("newTraineeForm")?.addEventListener("submit",hireTrainee);
+
 async function initialize(){
 const {data,error}=await db.auth.getSession();
-if(error){
-showAuth();
-showMessage(error.message);
-return;
+if(error){showAuth();showMessage(error.message);return;}
+if(data.session)await showApp(data.session.user);else showAuth();
 }
-
-if(data.session){
-await showApp(data.session.user);
-}else{
-showAuth();
-}
-}
-
 db.auth.onAuthStateChange(event=>{
 if(event==="SIGNED_OUT"){
-stopTimer();
-currentUser=null;
-currentProfile=null;
-activeFlight=null;
-showAuth();
+stopTimer();currentUser=null;currentProfile=null;activeFlight=null;showAuth();
 }
 });
-
 initialize();
 </script>
 </body>
