@@ -790,6 +790,11 @@ stopTimer();currentUser=null;currentProfile=null;activeFlight=null;showAuth();
 }
 });
 initialize();
-</script>
+  // Shop-Formular zuverlässig verbinden
+document.addEventListener("submit", function(event) {
+    if (event.target && event.target.id === "newTraineeForm") {
+        hireTrainee(event);
+    }
+});</script>
 </body>
 </html>
